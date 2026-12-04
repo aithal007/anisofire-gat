@@ -2,7 +2,11 @@
 
 Forecasting where a wildfire will spread before the next aircraft flight, on a graph of H3 hexagons.
 
-**Live demo:** https://aithal007.github.io/anisofire-gat/
+DAS 703 final project, Group 11.
+
+- **Live demo:** https://aithal007.github.io/anisofire-gat/
+- **Report (PDF):** https://aithal007.github.io/anisofire-gat/report.pdf
+- **Slides (PDF):** https://aithal007.github.io/anisofire-gat/slides.pdf
 
 ## Method
 
