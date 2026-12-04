@@ -1,0 +1,8 @@
+# Kaggle T4 x2 training profile, spatial-region holdout (R1-4 train, R5 val, R6 test).
+_base_: kaggle.yaml
+
+project:
+  name: AnisoFire-GAT-spatial
+
+split:
+  protocol: spatial

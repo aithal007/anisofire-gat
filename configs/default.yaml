@@ -1,0 +1,224 @@
+# AnisoFire-GAT default configuration.
+# All paths are relative to the project root (the directory containing this configs/ folder).
+project:
+  name: AnisoFire-GAT
+  seed: 42
+  crs_working: EPSG:5070          # CONUS Albers Equal Area; metric, equal-area
+  crs_geographic: EPSG:4326
+  n_regions: 6                    # used only when NIROPS has no Region column
+
+paths:
+  data: data
+  raw: data/raw
+  interim: data/interim
+  processed: data/processed
+  outputs: outputs
+  logs: outputs/logs
+  grass: grassdb
+  qgis: outputs/qgis
+
+nirops:
+  input_glob: "data/raw/nirops/**/*"
+  min_acres: 30
+  year_min: 2020
+  year_max: 2024
+  dedupe: true
+  assume_utc: true
+  # NIROPS starts after a fire is already moderate/large and often omits
+  # ignition and final perimeters. Do not treat first/last snapshot as ignition/final.
+
+gee:
+  project: null                   # set to your Earth Engine project id
+  drive_folder: anisofire
+  export_scale_m: 30
+  buffer_m: 5000
+  prefire_days: 60
+  assets:
+    dem: USGS/3DEP/10m_collection
+    dem_band: elevation
+    fbfm13: projects/sat-io/open-datasets/landfire/FUEL/FBFM13
+    canopy_cover: projects/sat-io/open-datasets/landfire/CC
+    canopy_height: projects/sat-io/open-datasets/landfire/CH
+    canopy_bulk_density: projects/sat-io/open-datasets/landfire/CBD
+    canopy_base_height: projects/sat-io/open-datasets/landfire/CBH
+    nlcd: USGS/NLCD_RELEASES/2019_REL/NLCD
+    nlcd_year: 2019
+    s2: COPERNICUS/S2_SR_HARMONIZED
+    gridmet: IDAHO_EPSCOR/GRIDMET
+
+hrrr:
+  bucket: hrrrzarr
+  mode: analysis                  # analysis | forecast
+  cache: data/interim/hrrr
+  max_lead_hours: 24
+  # Confirmed from the public hrrrzarr S3 layout (2026-11).
+  variables:
+    u10: "10m_above_ground/UGRD"      # m/s, grid-relative? HRRR UGRD is earth-relative
+    v10: "10m_above_ground/VGRD"
+    gust: "surface/GUST"              # m/s
+    tmp2m: "2m_above_ground/TMP"      # K
+    rh2m: "2m_above_ground/RH"        # %
+    dpt2m: "2m_above_ground/DPT"      # K
+    prate: "surface/PRATE"            # kg m-2 s-1
+    hpbl: "surface/HPBL"              # m
+    dswrf: "surface/DSWRF"            # W m-2
+
+grass:
+  executable: grass               # use grass84.bat on Windows if not on PATH
+  gisdbase: grassdb
+  location: anisofire_lambert
+  mapset: PERMANENT
+  resolution_m: 90                # working grid; 30 m is possible but slow
+  r_spread_resolution_m: 90
+  max_cells: 12000000
+  spotting: false
+
+h3:
+  resolution: 9
+  # Res-9 neighbor spacing (center-to-center) is ~347.8 m, so 9 rings is ~3.1 km.
+  buffer_rings: 9
+  max_radius_m: 3000
+  two_ring: true
+  max_nodes: 3000
+  history_steps: 3
+  burn_fraction_threshold: 0.5
+  sample_offsets: 5               # 1 center + 4 diagonal offsets for majority sampling
+  zonal_child_res: 11             # static zonal stats from 49 Res-11 child centroids per Res-9 cell
+
+features:
+  # Band order of per-fire static.tif produced by scripts/05_build_cases.py.
+  static_bands:
+    - elev_m
+    - slope_deg
+    - aspect_deg
+    - fbfm13
+    - canopy_cover_pct
+    - canopy_height_m
+    - canopy_base_height_m
+    - canopy_bulk_density
+    - nlcd_class
+    - ndvi
+    - nbr
+  # Model inputs derived from the bands above plus fuel tables.
+  static:
+    - elev_m
+    - slope_deg
+    - aspect_sin
+    - aspect_cos
+    - canopy_cover_frac
+    - canopy_height_m
+    - crown_base_height_m
+    - crown_bulk_density
+    - fuel_load_t_ac
+    - fuel_depth_m
+    - sav_ft_inv
+    - mx_frac
+    - is_nonburnable
+    - is_water
+    - cell_area_ha
+    - elev_std_m
+    - ndvi
+    - nbr
+    - s2_valid
+  dynamic:
+    - burned_t
+    - dist_to_front_m
+    - dist_norm
+    - wind_speed_ms
+    - wind_from_sin
+    - wind_from_cos
+    - wind_align
+    - upslope_align
+    - erc
+    - bi
+    - fm1_pct
+    - fm10_pct
+    - fm100_pct
+    - fm_live_pct
+    - ros_base_m_min
+    - ros_max_m_min
+    - ros_proj_m_min
+    - vpd_kpa
+    - fm1000_pct
+    - wind_steadiness
+    - wind_max_ms
+    - history_valid
+  edge:
+    - dist_km
+    - bearing_sin
+    - bearing_cos
+    - wind_align
+    - crosswind
+    - upslope_align
+    - rel_elev_m
+    - slope_diff_deg
+    - barrier
+    - ring2
+    - ros_ratio
+  # Indices into features.edge used by the fixed physics bias.
+  # Wind used for directional features: HRRR forecast initialized at t averaged
+  # over (t, t+dt] ("forecast_interval"), or the analysis at t ("analysis").
+  wind_source: forecast_interval
+  edge_physics:
+    wind_align: 3
+    crosswind: 4
+    upslope_align: 5
+    barrier: 8
+    ring2: 9
+
+model:
+  name: anisofire_gat
+  hidden_dim: 64
+  heads: 4
+  layers: 3
+  dropout: 0.1
+  gru_layers: 1
+  fuel_embedding_dim: 8
+  use_physics: true
+  use_wind_features: true
+  time_encoding: fourier
+  aux_ros_weight: 0.1
+  physics_bias:
+    wind_align: 1.0
+    crosswind: -0.5
+    upslope_align: 0.5
+    barrier: -2.0
+    ring2: -0.75
+
+train:
+  epochs: 60
+  batch_size: 2
+  lr: 0.001
+  weight_decay: 0.0001
+  grad_clip: 1.0
+  patience: 12
+  focal_gamma: 2.0
+  focal_alpha: 0.75
+  tversky_alpha: 0.3
+  tversky_beta: 0.7
+  tversky_weight: 0.5
+  num_workers: 0
+  device: auto
+  amp: false
+
+split:
+  protocol: temporal
+  temporal:
+    train: [2020, 2022]
+    val: [2023, 2023]
+    test: [2024, 2024]
+  spatial:
+    train_regions: [1, 2, 3, 4]
+    val_regions: [5]
+    test_regions: [6]
+
+eval:
+  threshold_grid: [0.005, 0.01, 0.015, 0.02, 0.025, 0.03, 0.04, 0.05, 0.075, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50,
+                   0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95]
+  area_ratio_range: [0.8, 1.2]
+  bootstrap_n: 1000
+  boundary_tolerance_px: 1
+  lead_bins_hours: [[0, 6], [6, 12], [12, 24], [24, 72], [72, 100000]]
+
+qgis:
+  style: qgis/anisofire_cells.qml

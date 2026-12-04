@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.env
+data/raw/
+data/processed/
+outputs/
+grassdb/
+*.gpkg
+*.tif
+*.pt
+*.npz
+*.log
+kaggle.json

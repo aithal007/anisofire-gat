@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AnisoFire-GAT Dashboard</title>
+<style>
+:root{--bg:#F6F4EF;--card:#FBFAF7;--ink:#1B1F27;--soft:#4A5160;--line:#CFC8BA;--accent:#B8440F;--fill:#E8743B;--tint:#F7DCCB;--blue:#2C5F8A;--btint:#D6E3EE;--burned:#8d919a;--hit:#1F9D55;--fa:#EA8A0C;--miss:#1E3A8A;--real:#C0261B}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,Arial,sans-serif}
+header{background:var(--ink);color:#F1EEE8;padding:18px 24px 0}
+header h1{margin:0;font-size:26px}
+header p{margin:2px 0 14px;color:#C3C8D2}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{background:transparent;border:0;color:#C3C8D2;padding:10px 16px;font:600 14px inherit;cursor:pointer;border-bottom:3px solid transparent}
+nav button.on{color:#fff;border-color:var(--fill)}
+main{max-width:1400px;margin:0 auto;padding:20px 24px 50px}
+section{display:none}section.on{display:block}
+h2{margin:6px 0 12px;font-size:21px}
+.grid{display:grid;gap:14px}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.card h3{margin:0 0 6px;font-size:16px}
+.hot{background:var(--tint);border-color:var(--fill)}.cool{background:var(--btint);border-color:var(--blue)}
+.num{font-size:30px;font-weight:700;color:var(--accent);line-height:1.1}
+.muted{color:var(--soft);font-size:13px}
+.flow{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch}
+.flow div{flex:1 1 150px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.flow b{color:var(--accent)}
+.controls{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:12px}
+button.b{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 12px;font:600 13px inherit;cursor:pointer}
+button.b.on{background:var(--ink);color:#fff}
+input[type=range]{accent-color:var(--accent)}
+.maps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.map{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.map h3{margin:0;padding:8px 12px;font-size:15px;border-bottom:1px solid var(--line)}
+.map canvas{display:block;width:100%;aspect-ratio:1/1;cursor:grab;touch-action:none}
+.map .key{padding:7px 12px;font-size:12.5px;color:var(--soft);border-top:1px solid var(--line);min-height:56px}
+.sw{display:inline-block;width:11px;height:11px;border-radius:2px;margin:0 5px 0 10px;vertical-align:-1px}
+.ramp{display:inline-block;width:90px;height:10px;border-radius:3px;background:linear-gradient(90deg,#fff7c2,#fdb54a,#e8501c,#8a0f12);margin:0 6px}
+#tip{position:fixed;display:none;pointer-events:none;background:var(--ink);color:#fff;padding:6px 9px;border-radius:6px;font-size:12px;z-index:5}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+tr.me{background:var(--tint);font-weight:600}
+.bar{display:flex;align-items:center;gap:10px;margin:5px 0;font-size:13.5px}
+.bar span{width:190px;flex:none}.bar i{display:block;height:18px;border-radius:3px;background:#9AA0AA}.bar.me i{background:var(--fill)}.bar.alt i{background:var(--blue)}
+figure{margin:0 0 16px;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+figure img{display:block;max-width:100%;max-height:60vh;width:auto;height:auto;margin:0 auto;cursor:zoom-in}
+figcaption{padding:10px 14px;border-top:1px solid var(--line)}
+#zoom{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;z-index:9;cursor:zoom-out}
+#zoom img{max-width:96vw;max-height:94vh;background:#fff}
+.chart svg{width:100%;height:auto;display:block}
+#gsvg{width:100%;max-width:720px;display:block;margin:0 auto}
+@media(max-width:960px){.maps,.g4,.g3,.g2{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>AnisoFire-GAT</h1>
+  <p>Where will a wildfire spread before the next aircraft flight? · DAS 703</p>
+  <nav id="nav">
+    <button data-t="home" class="on">Overview</button>
+    <button data-t="live">Predicted vs real (timelapse)</button>
+    <button data-t="graph">How a graph is built</button>
+    <button data-t="tests">Tests and results</button>
+    <button data-t="images">Images</button>
+  </nav>
+</header>
+<main>
+
+<section id="home" class="on">
+  <div class="grid g4">
+    <div class="card"><div class="num">12,706</div>NIROPS fire outlines</div>
+    <div class="card"><div class="num">10,175</div>graphs from 727 fires</div>
+    <div class="card hot"><div class="num">0.284</div>test average precision, about 15× random</div>
+    <div class="card"><div class="num">1.9%</div>of candidate cells burn next</div>
+  </div>
+  <h2 style="margin-top:22px">Pipeline</h2>
+  <div class="flow">
+    <div><b>1 Ingest</b><br>NIROPS outlines, PostGIS</div>
+    <div><b>2 Growth</b><br>ST_Difference of consecutive outlines</div>
+    <div><b>3 Layers</b><br>LANDFIRE, Sentinel-2, HRRR, GridMET, GRASS</div>
+    <div><b>4 Hexagons</b><br>H3 resolution 9 graph</div>
+    <div><b>5 Learn</b><br>AnisoFire-GAT and baselines</div>
+    <div><b>6 Deliver</b><br>QGIS layers, web map</div>
+  </div>
+  <div class="grid g3" style="margin-top:18px">
+    <div class="card"><h3>Task</h3>Given the outline now, predict which unburned hexagons within about 3 km burn by the next flight.</div>
+    <div class="card cool"><h3>Our idea</h3>A graph attention network with a fixed physics bias: more weight to downwind and uphill neighbours.</div>
+    <div class="card"><h3>Honest result</h3>Highest AP in our table, but only 0.004 above the isotropic network. Confidence intervals overlap.</div>
+  </div>
+</section>
+
+<section id="live">
+  <div class="controls">
+    <button class="b" id="prev">◀</button>
+    <button class="b" id="play">▶ Play timelapse</button>
+    <button class="b" id="next">▶</button>
+    <input type="range" id="slider" min="0" max="38" value="1" style="flex:1 1 260px">
+    <b id="stamp">Loading…</b>
+  </div>
+  <div class="controls">
+    <span>Speed <select id="speed"><option value="1600">slow</option><option value="900" selected>normal</option><option value="400">fast</option></select></span>
+    <span>Model <button class="b on" data-m="2">AnisoFire-GAT</button> <button class="b" data-m="3">Isotropic</button></span>
+    <span>Cut-off <input type="range" id="thr" min="0.05" max="0.95" step="0.05" value="0.9"> <b id="thrv">0.90</b></span>
+    <label><input type="checkbox" id="roads" checked> roads</label>
+    <label><input type="checkbox" id="bldg"> buildings</label>
+    <button class="b" id="reset">Reset zoom</button>
+  </div>
+  <div class="maps">
+    <div class="map"><h3>1. What we predicted</h3><canvas data-view="pred"></canvas><div class="key">Burn chance 0<span class="ramp"></span>1<br><span class="sw" style="background:var(--burned)"></span>already burned or cannot burn</div></div>
+    <div class="map"><h3>2. What really happened</h3><canvas data-view="real"></canvas><div class="key"><span class="sw" style="background:var(--real)"></span>burned by the next flight (NIROPS)<span class="sw" style="background:var(--burned)"></span>already burned or cannot burn</div></div>
+    <div class="map"><h3>3. Right or wrong</h3><canvas data-view="cmp"></canvas><div class="key"><span class="sw" style="background:var(--hit)"></span>hit<span class="sw" style="background:var(--fa)"></span>false alarm<span class="sw" style="background:var(--miss)"></span>missed</div></div>
+  </div>
+  <div class="muted" style="margin:6px 0 14px">Line Fire, California, a 2024 test fire never used in training. Drag to move, scroll to zoom, hover for values. Stored probabilities are rounded to 2 decimals, so a few cells near the cut-off may be coloured differently from the exact counts below. Map data © OpenStreetMap contributors.</div>
+  <div class="grid g4" id="score"></div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card chart"><h3>AP for each forecast</h3><div id="apchart"></div><div class="muted">Orange: AnisoFire. Blue: isotropic. Forecasts with very few burned cells give unstable AP.</div></div>
+    <div class="card chart"><h3>Newly burned cells per forecast</h3><div id="burnchart"></div><div class="muted">Shows which flights had big runs.</div></div>
+  </div>
+</section>
+
+<section id="graph">
+  <div class="controls"><button class="b on" data-s="0">1. Outline</button><button class="b" data-s="1">2. Hexagons</button><button class="b" data-s="2">3. Edges</button><button class="b" data-s="3">4. Labels</button><button class="b" id="gplay">▶ Animate</button></div>
+  <div class="grid g2">
+    <div class="card"><svg id="gsvg" viewBox="-230 -200 460 400"></svg></div>
+    <div class="card" id="gtext"></div>
+  </div>
+</section>
+
+<section id="tests">
+  <h2>Benchmark on 174 fires from 2024</h2>
+  <div class="grid g2">
+    <div class="card" id="bench"></div>
+    <div class="card"><table><tr><th>Model</th><th>AP</th><th>F1</th><th>IoU</th></tr>
+      <tr><td>Persistence</td><td>0.060</td><td>0.000</td><td>0.000</td></tr>
+      <tr><td>GRASS r.ros + r.spread (untuned)</td><td>0.015</td><td>0.029</td><td>0.015</td></tr>
+      <tr><td>Logistic regression</td><td>0.093</td><td>0.155</td><td>–</td></tr>
+      <tr><td>Random forest</td><td>0.102</td><td>0.159</td><td>–</td></tr>
+      <tr><td>ConvLSTM*</td><td>0.216</td><td>0.316</td><td>0.188</td></tr>
+      <tr><td>U-Net*</td><td>0.260</td><td>0.330</td><td>0.198</td></tr>
+      <tr><td>Isotropic GATv2</td><td>0.280</td><td>0.316</td><td>0.187</td></tr>
+      <tr><td>Fusion: ours + r.spread</td><td>0.283</td><td>0.344</td><td>0.208</td></tr>
+      <tr class="me"><td>AnisoFire-GAT</td><td>0.284</td><td>0.326</td><td>0.195</td></tr></table>
+      <div class="muted">*Scored on a 90 m square grid, so not exactly comparable with hexagon models.</div></div>
+  </div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><h3>Confusion matrix (cut-off 0.9, from 2023)</h3><table><tr><th></th><th>Really burned</th><th>Did not burn</th></tr><tr><td>Predicted burn</td><td>14,033 hit</td><td>23,238 false alarm</td></tr><tr><td>Predicted no</td><td>34,713 miss</td><td>2,520,324 correct</td></tr></table><p>Precision 0.377 · Recall 0.288 · F1 0.326 · IoU 0.195</p></div>
+    <div class="card"><h3>Ablations: remove one part and retrain</h3><div id="abl"></div></div>
+    <div class="card"><h3>Wind reversed by 180°</h3><div id="wind"></div><div class="muted">About 1 follows the new wind. All respond; ours has the strongest downwind response.</div></div>
+    <div class="card"><h3>Three random seeds (validation AP)</h3><table><tr><th>Seed</th><th>AnisoFire</th><th>Isotropic</th></tr><tr><td>0</td><td>0.278</td><td>0.269</td></tr><tr><td>1</td><td>0.283</td><td>0.278</td></tr><tr><td>2</td><td>0.278</td><td>0.275</td></tr><tr class="me"><td>Mean</td><td>0.280</td><td>0.274</td></tr></table></div>
+    <div class="card"><h3>Unseen region (USFS Region 6)</h3><p>AnisoFire <b>0.314</b>, isotropic <b>0.303</b>.</p><h3>Accuracy checks</h3><p>95% CI 0.258 to 0.311 (300 resamples of whole fires) · ECE 0.030 · Brier 0.028 · Moran's I of errors 0.46 · 24.7% of missed burns in LISA HH clusters.</p></div>  </div>
+</section>
+
+<section id="images">
+  <div class="muted" style="margin-bottom:10px">Click an image to enlarge.</div>
+  <div id="gallery"></div>
+</section>
+<footer class="muted" style="border-top:1px solid var(--line);margin-top:24px;padding-top:12px">
+Fire perimeters: <a href="https://doi.org/10.17632/95rj5d379g.1">Magstadt et al., NIROPS dataset</a>,
+<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, modified (rasterised, aggregated to H3 hexagons).
+Roads and buildings © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL).
+Research demo, not for emergency decisions.
+</footer>
+</main>
+<div id="tip"></div>
+<div id="zoom"><img alt=""></div>
+
+<script src="https://cdn.jsdelivr.net/npm/h3-js@4.1.0/dist/h3-js.umd.js"></script>
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+
+/* tabs */
+function show(t){ $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t)); $$('main section').forEach(s=>s.classList.toggle('on',s.id===t)); history.replaceState(null,'','#'+t); if(t==='live') resize(); }
+$$('#nav button').forEach(b=>b.onclick=()=>show(b.dataset.t));
+
+/* result bars */
+function bars(el, rows, max){ $(el).innerHTML = rows.map(([n,v,c])=>`<div class="bar ${c||''}"><span>${n}</span><i style="width:${Math.max(2,v/max*60)}%"></i><b>${v.toFixed(3)}</b></div>`).join(''); }
+bars('#bench',[['Persistence',.060],['GRASS physics',.015],['Logistic regression',.093],['Random forest',.102],['ConvLSTM',.216],['U-Net',.260],['Isotropic GATv2',.280,'alt'],['AnisoFire-GAT',.284,'me']],.284);
+bars('#abl',[['Full model',.284,'me'],['without history',.119],['without slope',.276],['without physics bias',.277],['without wind features',.278],['without ring-2 edges',.280],['without GRASS features',.289]],.289);
+bars('#wind',[['AnisoFire-GAT',1.32,'me'],['Isotropic',1.09,'alt'],['No physics bias',.97],['No wind features',.83]],1.32);
+
+/* gallery */
+const pics=[
+ ['map_line_fire_v2.png','Line Fire, 9–10 Sep 2024','Predicted, real and comparison. 55 hits, 29 false alarms, 131 misses. The fast eastern run was mostly missed. AP 0.58.'],
+ ['map_post_fire_v2.png','Post Fire, 16–17 Jun 2024: a case where we did worse','AnisoFire AP 0.21, isotropic 0.36. The isotropic panel title says "no direction", but that model does receive wind; it only lacks the physics bias and ring-2 edges.'],
+ ['course_hotspots_map.png','Hot spots and error clusters','Observed burn, Getis-Ord Gi* hot spots of the forecast, and LISA clusters of errors.'],
+ ['course_sdss_exposure.png','Who is at risk','500 m alert buffer around predicted cells: 5 buildings and 86.5 km of road.'],
+ ['grass_lab_map.png','GRASS GIS analysis','Shaded relief, hits, false alarms, misses, alert zone and lookout site.'],
+ ['benchmark.png','Benchmark chart','Blue: average precision. Orange: F1 at the cut-off fixed on validation.'],
+ ['ablation_delta_ap.png','Ablation chart','Removing fire history costs far more than removing anything else.'],
+ ['training_curves.png','Training curves','Validation AP per epoch. The line labelled "no" is the model without history.']];
+$('#gallery').innerHTML=pics.map(p=>`<figure><img src="figures/${p[0]}" alt="${p[1]}"><figcaption><b>${p[1]}</b><br>${p[2]}</figcaption></figure>`).join('');
+$$('#gallery img').forEach(i=>i.onclick=()=>{$('#zoom img').src=i.src;$('#zoom').style.display='flex';});
+$('#zoom').onclick=()=>$('#zoom').style.display='none';
+
+/* graph builder */
+const NS='http://www.w3.org/2000/svg', R=30;
+const hexes=[]; for(let q=-3;q<=3;q++)for(let r=-3;r<=3;r++)if(Math.abs(q+r)<=3)hexes.push([q,r]);
+const dist=(q,r)=>Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r));
+const xy=(q,r)=>[R*Math.sqrt(3)*(q+r/2),R*1.5*r];
+const fresh=new Set(['2,-1','2,0','1,1','2,-2','3,-1','3,-2','1,-2']);
+const info=[
+ ['Fire outline at time t','NIROPS aircraft map the fire edge with a thermal camera. We download the outline as a polygon and turn it into a 90 m grid of 0 and 1.'],
+ ['Cover with hexagons','H3 resolution 9, up to 9 rings (about 3 km) around the fire; 3 rings are drawn here. A hexagon is burned if most of its 49 sample points are burned. Each carries height, slope, aspect, fuel class, canopy, NDVI, NBR and the last 3 flights.'],
+ ['Connect neighbours','Solid lines: 6 touching neighbours (ring 1). Dashed: 12 two steps away (ring 2). Each edge carries distance, direction, wind alignment, upslope, barrier and spread speed.'],
+ ['Add the answers from t+1','Orange burned by the next flight: label 1. White did not: label 0. Grey was already burned and is not scored. One pair of flights makes one graph.']];
+let gstep=0,gtimer=null;
+function gdraw(){
+  const s=$('#gsvg'); s.innerHTML='';
+  const add=(tag,a)=>{const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);s.appendChild(e);return e;};
+  if(gstep===0){ for(let v=-180;v<=180;v+=30){add('line',{x1:v,y1:-180,x2:v,y2:180,stroke:'#D9D3C7'});add('line',{x1:-180,y1:v,x2:180,y2:v,stroke:'#D9D3C7'});}
+    add('path',{d:'M-50,-45 c30,-45 95,-30 100,5 c40,5 55,55 15,75 c5,45 -55,60 -85,35 c-45,25 -95,-15 -70,-55 c-30,-30 0,-70 40,-60z',fill:'#6B707B',stroke:'#B8440F','stroke-width':4}); }
+  else { for(const [q,r] of hexes){const [x,y]=xy(q,r);const pts=[0,1,2,3,4,5].map(k=>{const a=(60*k+30)*Math.PI/180;return (x+R*Math.cos(a))+','+(y+R*Math.sin(a))}).join(' ');
+      let f='#FBFAF7'; if(dist(q,r)<=1)f='#6B707B'; if(gstep===3&&fresh.has(q+','+r))f='#E8743B'; add('polygon',{points:pts,fill:f,stroke:'#8A8375'});}
+    if(gstep===2)for(const [q,r] of hexes){const d=dist(q,r);if(d!==1&&d!==2)continue;const [x,y]=xy(q,r),c=d===1?'#B8440F':'#2C5F8A';add('line',{x1:0,y1:0,x2:x,y2:y,stroke:c,'stroke-width':d===1?4:2,'stroke-dasharray':d===1?'':'6 5'});add('circle',{cx:x,cy:y,r:6,fill:c});}
+    if(gstep===2)add('circle',{cx:0,cy:0,r:10,fill:'#1B1F27'}); }
+  $('#gtext').innerHTML=`<h2>${gstep+1}. ${info[gstep][0]}</h2><p>${info[gstep][1]}</p>`;
+  $$('[data-s]').forEach(b=>b.classList.toggle('on',+b.dataset.s===gstep));
+}
+$$('[data-s]').forEach(b=>b.onclick=()=>{gstep=+b.dataset.s;gdraw();});
+$('#gplay').onclick=()=>{ if(gtimer){clearInterval(gtimer);gtimer=null;$('#gplay').textContent='▶ Animate';return;} $('#gplay').textContent='❚❚ Stop'; gtimer=setInterval(()=>{gstep=(gstep+1)%4;gdraw();},1800); };
+gdraw();
+
+/* live maps. cell row: [snapshot, h3 id, p ours, p isotropic, burned next, candidate] */
+const st={i:1,m:2,thr:.9,k:1,ox:0,oy:0,roads:true,bldg:false};
+let snaps=[],by=[],roads=[],bldgs=[],view=null,coslat=1,timer=null;
+const canv=$$('.map canvas'), poly=new Map(), centre=new Map();
+const P=(lon,lat)=>[lon*coslat,-lat];
+function ramp(p){const s=[[255,247,194],[253,181,74],[232,80,28],[138,15,18]],t=Math.min(.999,Math.max(0,p))*3,i=Math.floor(t),f=t-i;return 'rgb('+s[i].map((v,j)=>Math.round(v+(s[i+1][j]-v)*f))+')';}
+function path(id){let p=poly.get(id);if(!p){p=new Path2D();h3.cellToBoundary(id).forEach(([la,lo],n)=>{const [x,y]=P(lo,la);n?p.lineTo(x,y):p.moveTo(x,y)});p.closePath();poly.set(id,p);}return p;}
+function scale(c){return Math.min(c.width/(view.x1-view.x0),c.height/(view.y1-view.y0))*.95*st.k;}
+function draw(){
+  if(!view||!$('#live').classList.contains('on'))return;
+  for(const c of canv){
+    const g=c.getContext('2d'),s=scale(c),kind=c.dataset.view;
+    g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);
+    g.setTransform(s,0,0,s,c.width/2+st.ox*c.width-(view.x0+view.x1)/2*s,c.height/2+st.oy*c.height-(view.y0+view.y1)/2*s);
+    for(const r of by[st.i]){
+      let f;
+      if(!r[5])f='#8d919a';
+      else if(kind==='pred')f=ramp(r[st.m]);
+      else if(kind==='real')f=r[4]?'#C0261B':'#efede8';
+      else{const y=r[st.m]>=st.thr;f=y&&r[4]?'#1F9D55':y?'#EA8A0C':r[4]?'#1E3A8A':'#efede8';}
+      g.fillStyle=f;g.fill(path(r[1]));
+    }
+    if(st.roads){g.strokeStyle='rgba(40,36,32,.38)';g.lineWidth=.8/s;g.beginPath();for(const rd of roads)rd.c.forEach(([lo,la],n)=>{const [x,y]=P(lo,la);n?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();}
+    if(st.bldg){g.fillStyle='#2563eb';const d=2.4/s;for(const [lo,la] of bldgs){const [x,y]=P(lo,la);g.fillRect(x-d/2,y-d/2,d,d);}}
+  }
+}
+function counts(col){let h=0,f=0,m=0;for(const r of by[st.i]){if(!r[5])continue;const y=r[col]>=st.thr;if(y&&r[4])h++;else if(y)f++;else if(r[4])m++;}return{h,f,m,p:h+f?h/(h+f):null,r:h+m?h/(h+m):null};}
+const pc=v=>v===null?'–':Math.round(v*100)+'%';
+function chart(el,series,max){const W=600,H=150,n=snaps.length,x=i=>30+i/(n-1)*(W-40),y=v=>10+(1-v/max)*(H-30);
+  const lines=series.map(([vals,c])=>`<polyline fill="none" stroke="${c}" stroke-width="2.2" points="${vals.map((v,i)=>v===null?'':x(i)+','+y(v)).join(' ')}"/>`).join('');
+  $(el).innerHTML=`<svg viewBox="0 0 ${W} ${H}"><text x="0" y="14" font-size="11">${max}</text><text x="12" y="${H-20}" font-size="11">0</text><line x1="30" x2="${W-10}" y1="${H-20}" y2="${H-20}" stroke="#CFC8BA"/>${lines}<line x1="${x(st.i)}" x2="${x(st.i)}" y1="8" y2="${H-20}" stroke="#1B1F27" stroke-dasharray="4 3"/><text x="30" y="${H-4}" font-size="11">forecast 1</text><text x="${W-10}" y="${H-4}" font-size="11" text-anchor="end">${n}</text></svg>`;}
+function update(){
+  const s=snaps[st.i];if(!s)return;
+  const hrs=((new Date(s.t1+'Z')-new Date(s.t0+'Z'))/36e5).toFixed(1);
+  $('#stamp').textContent=`Forecast ${st.i+1} of ${snaps.length}: ${s.t0.replace('T',' ')} → ${s.t1.replace('T',' ')} UTC (${hrs} h)`;
+  $('#slider').value=st.i;
+  const own=st.m===2?s.a:s.b,ap=own.ap;
+  let c=counts(st.m);
+  // cells.json rounds probabilities to 2 decimals, so at the locked cut-off show the scores saved from full precision
+  if(Math.abs(st.thr-.9)<1e-6){const h=own.hit,f=own.fa,m=own.miss;c={h,f,m,p:h+f?h/(h+f):null,r:h+m?h/(h+m):null};}
+  $('#score').innerHTML=`<div class="card"><div class="num" style="color:var(--hit)">${c.h}</div>hits</div><div class="card"><div class="num" style="color:var(--fa)">${c.f}</div>false alarms</div><div class="card"><div class="num" style="color:var(--miss)">${c.m}</div>missed</div><div class="card hot"><div class="num">${ap===null?'–':ap.toFixed(2)}</div>AP · precision ${pc(c.p)} · recall ${pc(c.r)}<div class="muted">AP other model: ${((st.m===2?s.b:s.a).ap??0).toFixed(2)}</div></div>`;
+  chart('#apchart',[[snaps.map(q=>q.b.ap),'#2C5F8A'],[snaps.map(q=>q.a.ap),'#E8743B']],1);
+  const mx=Math.max(...snaps.map(q=>q.obs));chart('#burnchart',[[snaps.map(q=>q.obs),'#C0261B']],mx);
+  draw();
+}
+function resize(){for(const c of canv){const r=c.getBoundingClientRect(),d=window.devicePixelRatio||1;if(r.width){c.width=r.width*d;c.height=r.width*d;}}draw();}
+addEventListener('resize',resize);
+const go=i=>{st.i=(i+snaps.length)%snaps.length;update();};
+function stop(){clearInterval(timer);timer=null;$('#play').textContent='▶ Play timelapse';}
+function start(){timer=setInterval(()=>go(st.i+1),+$('#speed').value);$('#play').textContent='❚❚ Pause';}
+$('#play').onclick=()=>timer?stop():start();
+$('#speed').onchange=()=>{if(timer){stop();start();}};
+$('#prev').onclick=()=>go(st.i-1);$('#next').onclick=()=>go(st.i+1);
+$('#slider').oninput=e=>go(+e.target.value);
+$('#thr').oninput=e=>{st.thr=+e.target.value;$('#thrv').textContent=st.thr.toFixed(2);update();};
+$$('[data-m]').forEach(b=>b.onclick=()=>{st.m=+b.dataset.m;$$('[data-m]').forEach(x=>x.classList.toggle('on',x===b));update();});
+$('#roads').onchange=e=>{st.roads=e.target.checked;draw();};$('#bldg').onchange=e=>{st.bldg=e.target.checked;draw();};
+$('#reset').onclick=()=>{st.k=1;st.ox=st.oy=0;draw();};
+for(const c of canv){
+  let last=null;
+  c.onpointerdown=e=>{last=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId);};
+  c.onpointerup=c.onpointercancel=()=>last=null;
+  c.onpointerleave=()=>$('#tip').style.display='none';
+  c.onwheel=e=>{e.preventDefault();const b=c.getBoundingClientRect(),mx=(e.clientX-b.left)/b.width-.5,my=(e.clientY-b.top)/b.height-.5,k=Math.max(.8,Math.min(12,st.k*(e.deltaY<0?1.18:1/1.18))),f=k/st.k;st.ox=mx-(mx-st.ox)*f;st.oy=my-(my-st.oy)*f;st.k=k;draw();};
+  c.onpointermove=e=>{
+    const b=c.getBoundingClientRect();
+    if(last){st.ox+=(e.clientX-last[0])/b.width;st.oy+=(e.clientY-last[1])/b.height;last=[e.clientX,e.clientY];draw();return;}
+    if(!view)return;
+    const d=c.width/b.width,s=scale(c),wx=((e.clientX-b.left)*d-c.width/2-st.ox*c.width)/s+(view.x0+view.x1)/2,wy=((e.clientY-b.top)*d-c.height/2-st.oy*c.height)/s+(view.y0+view.y1)/2;
+    const id=h3.latLngToCell(-wy,wx/coslat,9),r=by[st.i].find(q=>q[1]===id),t=$('#tip');
+    if(!r){t.style.display='none';return;}
+    t.style.display='block';t.style.left=e.clientX+14+'px';t.style.top=e.clientY+14+'px';
+    t.innerHTML=r[5]?`ours ${r[2].toFixed(2)} · isotropic ${r[3].toFixed(2)}<br>${r[4]?'really burned':'did not burn'}`:'already burned or cannot burn';
+  };
+}
+Promise.all(['snapshots','cells','roads','buildings'].map(n=>fetch(`data/${n}.json`).then(r=>{if(!r.ok)throw new Error(n+' '+r.status);return r.json();}))).then(([s,c,rd,bl])=>{
+  snaps=s;roads=rd;bldgs=bl;by=s.map(()=>[]);for(const r of c)by[r[0]].push(r);
+  const ll=c.map(r=>h3.cellToLatLng(r[1]));
+  let a=90,b=-90,m=180,n=-180;for(const [la,lo] of ll){a=Math.min(a,la);b=Math.max(b,la);m=Math.min(m,lo);n=Math.max(n,lo);}
+  coslat=Math.cos((a+b)/2*Math.PI/180);view={x0:m*coslat,x1:n*coslat,y0:-b,y1:-a};
+  $('#slider').max=s.length-1;resize();update();
+  if(location.hash)show(location.hash.slice(1));
+}).catch(e=>{$('#stamp').textContent='Could not load data: '+e.message+'.';if(location.hash)show(location.hash.slice(1));});
+</script>
+</body>
+</html>

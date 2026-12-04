@@ -1,0 +1,43 @@
+# Core scientific stack (installed by default)
+# Verified together on Windows 11 / Python 3.11:
+#   numpy 1.26.x, pandas 2.2.3, h3 4.1.2, torch 2.5.1+cpu,
+#   torch-geometric 2.8.1, rasterio/geopandas from the geo extra.
+# Newer h3 4.5.x, pandas 3.x, and torch 2.15.x builds were blocked by
+# Application Control on the original host. The upper bounds below keep the
+# tested API surface; relax them deliberately, not implicitly.
+numpy>=1.26,<3
+pandas>=2.2,<3
+pyyaml>=6.0,<7
+h3>=4.1,<4.5
+shapely>=2.0,<3
+pyproj>=3.6,<4
+scipy>=1.11,<2
+scikit-learn>=1.4,<2
+matplotlib>=3.8,<4
+tqdm>=4.66,<5
+requests>=2.31,<3
+
+# Geospatial I/O
+rasterio>=1.3,<2
+geopandas>=0.14,<2
+pyogrio>=0.8,<1
+
+# PostGIS
+psycopg[binary]>=3.1,<4
+
+# Google Earth Engine
+
+# NOAA HRRR Zarr access (zarr 2.x API used by scripts/03_fetch_hrrr.py)
+zarr>=2.17,<3
+fsspec>=2023.10
+s3fs>=2023.10
+xarray>=2023.1
+
+# Deep learning.
+# CPU wheel for tests:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+# Install the CUDA wheel that matches the training GPU for real runs.
+torch>=2.2,<3
+torch-geometric>=2.5,<3
+
+# Tests
