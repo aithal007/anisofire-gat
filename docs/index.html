@@ -41,6 +41,7 @@ input[type=range]{accent-color:var(--accent)}
 table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
 th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}
 th:first-child,td:first-child{text-align:left}
+table.l th,table.l td{text-align:left}
 tr.me{background:var(--tint);font-weight:600}
 .bar{display:flex;align-items:center;gap:10px;margin:5px 0;font-size:13.5px}
 .bar span{width:190px;flex:none}.bar i{display:block;height:18px;border-radius:3px;background:#9AA0AA}.bar.me i{background:var(--fill)}.bar.alt i{background:var(--blue)}
@@ -51,19 +52,32 @@ figcaption{padding:10px 14px;border-top:1px solid var(--line)}
 #zoom img{max-width:96vw;max-height:94vh;background:#fff}
 .chart svg{width:100%;height:auto;display:block}
 #gsvg{width:100%;max-width:720px;display:block;margin:0 auto}
+.links{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.links a{color:#fff;text-decoration:none;border:1px solid #4A505C;border-radius:999px;padding:5px 13px;font-size:13px;font-weight:600}
+.links a:hover{border-color:var(--fill);background:#2A2F39}
+.links a.main{background:var(--fill);border-color:var(--fill);color:var(--ink)}
+kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;font-size:12px;background:#fff}
+#psvg{width:100%;max-width:560px;display:block;margin:0 auto}
+#psvg text{font:600 11px "Segoe UI",Arial,sans-serif;pointer-events:none}
+.formula{font-family:Consolas,monospace;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:13.5px;line-height:1.7}
 @media(max-width:960px){.maps,.g4,.g3,.g2{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
 <header>
   <h1>AnisoFire-GAT</h1>
-  <p>Where will a wildfire spread before the next aircraft flight? · DAS 703 · Group 11 ·
-    <a href="report.pdf" style="color:inherit">Report (PDF)</a> · <a href="slides.pdf" style="color:inherit">Slides (PDF)</a> ·
-    <a href="https://github.com/aithal007/anisofire-gat" style="color:inherit">Code</a></p>
+  <p>Where will a wildfire spread before the next aircraft flight? · DAS 703 · Group 11</p>
+  <div class="links">
+    <a class="main" href="report.pdf" target="_blank">Report (PDF)</a>
+    <a href="slides.pptx">Slides (PPTX)</a>
+    <a href="slides.pdf" target="_blank">Slides (PDF)</a>
+    <a href="https://github.com/aithal007/anisofire-gat" target="_blank">Code on GitHub</a>
+  </div>
   <nav id="nav">
     <button data-t="home" class="on">Overview</button>
     <button data-t="live">Predicted vs real (timelapse)</button>
     <button data-t="graph">How a graph is built</button>
+    <button data-t="physics">Physics bias (try it)</button>
     <button data-t="tests">Tests and results</button>
     <button data-t="images">Images</button>
   </nav>
@@ -86,6 +100,17 @@ figcaption{padding:10px 14px;border-top:1px solid var(--line)}
     <div><b>5 Learn</b><br>AnisoFire-GAT and baselines</div>
     <div><b>6 Deliver</b><br>QGIS layers, web map</div>
   </div>
+  <h2 style="margin-top:22px">Data used</h2>
+  <div class="card"><table class="l">
+    <tr><th>Source</th><th>What we take</th><th>Resolution</th><th>How it reaches a hexagon</th></tr>
+    <tr><td>NIROPS (aircraft infrared)</td><td>Fire outlines, 2020–2024</td><td>~daily flights</td><td>Rasterised to 90 m; burned if most of 49 points burned</td></tr>
+    <tr><td>LANDFIRE</td><td>Fuel class (FBFM13), canopy, elevation</td><td>30 m → 90 m</td><td>Mean (numbers), mode (fuel class)</td></tr>
+    <tr><td>Elevation (Python)</td><td>Slope and aspect</td><td>90 m</td><td>Mean slope, vector mean of aspect</td></tr>
+    <tr><td>Sentinel-2</td><td>Pre-fire NDVI, NBR (60-day median)</td><td>10–20 m → 90 m</td><td>Mean</td></tr>
+    <tr><td>HRRR</td><td>Wind, temperature, humidity</td><td>3 km, hourly</td><td>Value at fire centre, same for all hexagons</td></tr>
+    <tr><td>GridMET</td><td>Fuel moisture, ERC, VPD</td><td>4 km, daily</td><td>Value at fire centre</td></tr>
+    <tr><td>GRASS r.ros</td><td>Spread speed and direction</td><td>90 m</td><td>Mean, plus edge feature</td></tr>
+  </table></div>
   <div class="grid g3" style="margin-top:18px">
     <div class="card"><h3>Task</h3>Given the outline now, predict which unburned hexagons within about 3 km burn by the next flight.</div>
     <div class="card cool"><h3>Our idea</h3>A graph attention network with a fixed physics bias: more weight to downwind and uphill neighbours.</div>
@@ -100,6 +125,7 @@ figcaption{padding:10px 14px;border-top:1px solid var(--line)}
     <button class="b" id="next">▶</button>
     <input type="range" id="slider" min="0" max="38" value="1" style="flex:1 1 260px">
     <b id="stamp">Loading…</b>
+    <span class="muted">Keys: <kbd>Space</kbd> play · <kbd>←</kbd> <kbd>→</kbd> step</span>
   </div>
   <div class="controls">
     <span>Speed <select id="speed"><option value="1600">slow</option><option value="900" selected>normal</option><option value="400">fast</option></select></span>
@@ -127,6 +153,21 @@ figcaption{padding:10px 14px;border-top:1px solid var(--line)}
   <div class="grid g2">
     <div class="card"><svg id="gsvg" viewBox="-230 -200 460 400"></svg></div>
     <div class="card" id="gtext"></div>
+  </div>
+</section>
+
+<section id="physics">
+  <div class="controls">
+    <span>Wind blows toward <input type="range" id="wdir" min="0" max="345" step="15" value="45"> <b id="wdirv"></b></span>
+    <span>Uphill toward <input type="range" id="udir" min="0" max="345" step="15" value="90"> <b id="udirv"></b></span>
+    <label><input type="checkbox" id="pr2" checked> ring-2 edges</label>
+    <span><button class="b on" data-pm="1">AnisoFire-GAT</button> <button class="b" data-pm="0">Isotropic</button></span>
+    <button class="b" id="pclear">Clear barriers</button>
+  </div>
+  <div class="grid g2">
+    <div class="card"><svg id="psvg" viewBox="-215 -190 430 345"></svg>
+      <div class="muted">Black: a burning cell. Each number is the physics bias added to the attention score of the message it sends to that neighbour. Orange = pushed up, blue = pushed down. Line width ∝ e<sup>bias</sup>. Click a hexagon to make it a barrier (road, rock, water).</div></div>
+    <div class="card" id="ptext"></div>
   </div>
 </section>
 
@@ -224,6 +265,46 @@ $$('[data-s]').forEach(b=>b.onclick=()=>{gstep=+b.dataset.s;gdraw();});
 $('#gplay').onclick=()=>{ if(gtimer){clearInterval(gtimer);gtimer=null;$('#gplay').textContent='▶ Animate';return;} $('#gplay').textContent='❚❚ Stop'; gtimer=setInterval(()=>{gstep=(gstep+1)%4;gdraw();},1800); };
 gdraw();
 
+/* physics bias demo: same terms and starting weights as configs/default.yaml */
+const W={wind:1.0,cross:-0.5,up:0.5,barrier:-2.0,ring2:-0.75};
+const pst={w:45,u:90,r2:true,on:1,bar:new Set()};
+const bear=(x,y)=>(Math.atan2(x,-y)*180/Math.PI+360)%360, cosd=d=>Math.cos(d*Math.PI/180), sind=d=>Math.sin(d*Math.PI/180);
+const compass=d=>['N','NE','E','SE','S','SW','W','NW'][Math.round(d/45)%8];
+function pdraw(){
+  const s=$('#psvg');s.innerHTML='';
+  const add=(tag,a,txt)=>{const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);if(txt!==undefined)e.textContent=txt;s.appendChild(e);return e;};
+  const defs=add('defs',{});defs.innerHTML='<marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="context-stroke"/></marker>';
+  const rows=[];
+  for(const [q,r] of hexes){const d=dist(q,r);if(d>2)continue;const [x,y]=xy(q,r),key=q+','+r;
+    const pts=[0,1,2,3,4,5].map(k=>{const a=(60*k+30)*Math.PI/180;return (x+R*Math.cos(a))+','+(y+R*Math.sin(a))}).join(' ');
+    let fill='#FBFAF7',b=null;
+    if(d===0)fill='#1B1F27';
+    else if(d===1||pst.r2){const br=bear(x,y),t={wind:cosd(br-pst.w),cross:Math.abs(sind(br-pst.w)),up:cosd(br-pst.u),barrier:pst.bar.has(key)?1:0,ring2:d===2?1:0};
+      b=pst.on?Object.keys(W).reduce((a,k)=>a+W[k]*t[k],0):0; rows.push([compass(br)+(d===2?' (ring 2)':''),t,b]);
+      const a=Math.min(1,Math.abs(b)/2.5);fill=b>=0?`rgba(232,116,59,${.12+.8*a})`:`rgba(44,95,138,${.12+.8*a})`;}
+    const p=add('polygon',{points:pts,fill,stroke:pst.bar.has(key)?'#1B1F27':'#8A8375','stroke-width':pst.bar.has(key)?4:1,style:d?'cursor:pointer':''});
+    if(d)p.onclick=()=>{pst.bar.has(key)?pst.bar.delete(key):pst.bar.add(key);pdraw();};
+    if(b!==null){add('line',{x1:0,y1:0,x2:x*.42,y2:y*.42,stroke:b>=0?'#B8440F':'#2C5F8A','stroke-width':Math.max(.6,Math.min(9,1.6*Math.exp(b))),'stroke-linecap':'round','stroke-opacity':.85});
+      add('text',{x,y:y+4,'text-anchor':'middle',fill:b<-1.3?'#fff':'#1B1F27'},(b>0?'+':'')+b.toFixed(2));}
+  }
+  add('circle',{cx:0,cy:0,r:9,fill:'#E8743B'});
+  const arrow=(cx,cy,deg,col,label)=>{const dx=sind(deg)*26,dy=-cosd(deg)*26;add('circle',{cx,cy,r:34,fill:'#fff',stroke:'#CFC8BA'});add('line',{x1:cx-dx,y1:cy-dy,x2:cx+dx,y2:cy+dy,stroke:col,'stroke-width':4,'marker-end':'url(#ah)'});add('text',{x:cx,y:cy+50,'text-anchor':'middle',fill:col},label);};
+  arrow(-170,-140,pst.w,'#B8440F','wind');arrow(170,-140,pst.u,'#2C5F8A','uphill');
+  add('text',{x:0,y:-178,'text-anchor':'middle',fill:'#4A5160'},'N ↑');
+  $('#wdirv').textContent=pst.w+'° ('+compass(pst.w)+')';$('#udirv').textContent=pst.u+'° ('+compass(pst.u)+')';
+  const top=rows.filter(r=>!r[0].includes('ring')).sort((a,b)=>b[2]-a[2]);
+  $('#ptext').innerHTML=pst.on?`<h2>How the bias is computed</h2>
+    <div class="formula">bias = +1.0 × cos(edge − wind)<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;− 0.5 × |sin(edge − wind)|<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;+ 0.5 × cos(edge − uphill)<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;− 2.0 × barrier<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;− 0.75 × ring-2</div>
+    <p>“edge” is the compass direction from the burning cell to the neighbour. The bias is added to the attention score that the network learns, then a softmax turns scores into weights. The five weights are fixed by us; training learns one scale <i>s</i> per layer that makes the whole bias stronger or weaker.</p>
+    <p><b>Right now:</b> the strongest touching neighbour is <b>${top[0][0]}</b> (${top[0][2].toFixed(2)}), the weakest is <b>${top[top.length-1][0]}</b> (${top[top.length-1][2].toFixed(2)}).</p>
+    <p class="muted">Try: point wind and uphill the same way (fast head fire), then opposite. Make the downwind cell a barrier and watch it drop by 2.</p>`
+   :`<h2>Isotropic model</h2><p>No physics bias: every neighbour starts equal, and there are no ring-2 edges. The network can still learn from the wind and terrain features stored in each hexagon and edge, but nothing in the attention tells it which way is downwind.</p><p>Test AP: isotropic 0.280, AnisoFire-GAT 0.284 (confidence intervals overlap).</p>`;
+}
+$('#wdir').oninput=e=>{pst.w=+e.target.value;pdraw();};$('#udir').oninput=e=>{pst.u=+e.target.value;pdraw();};
+$('#pr2').onchange=e=>{pst.r2=e.target.checked;pdraw();};$('#pclear').onclick=()=>{pst.bar.clear();pdraw();};
+$$('[data-pm]').forEach(b=>b.onclick=()=>{pst.on=+b.dataset.pm;$$('[data-pm]').forEach(x=>x.classList.toggle('on',x===b));$('#pr2').checked=pst.r2=!!pst.on;pdraw();});
+pdraw();
+
 /* live maps. cell row: [snapshot, h3 id, p ours, p isotropic, burned next, candidate] */
 const st={i:1,m:2,thr:.9,k:1,ox:0,oy:0,roads:true,bldg:false};
 let snaps=[],by=[],roads=[],bldgs=[],view=null,coslat=1,timer=null;
@@ -281,6 +362,8 @@ $('#slider').oninput=e=>go(+e.target.value);
 $('#thr').oninput=e=>{st.thr=+e.target.value;$('#thrv').textContent=st.thr.toFixed(2);update();};
 $$('[data-m]').forEach(b=>b.onclick=()=>{st.m=+b.dataset.m;$$('[data-m]').forEach(x=>x.classList.toggle('on',x===b));update();});
 $('#roads').onchange=e=>{st.roads=e.target.checked;draw();};$('#bldg').onchange=e=>{st.bldg=e.target.checked;draw();};
+addEventListener('keydown',e=>{if(!$('#live').classList.contains('on')||!snaps.length||/INPUT|SELECT/.test(e.target.tagName))return;
+  if(e.key===' '){e.preventDefault();timer?stop():start();}else if(e.key==='ArrowLeft')go(st.i-1);else if(e.key==='ArrowRight')go(st.i+1);});
 $('#reset').onclick=()=>{st.k=1;st.ox=st.oy=0;draw();};
 for(const c of canv){
   let last=null;

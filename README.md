@@ -6,7 +6,7 @@ DAS 703 final project, Group 11.
 
 - **Live demo:** https://aithal007.github.io/anisofire-gat/
 - **Report (PDF):** https://aithal007.github.io/anisofire-gat/report.pdf
-- **Slides (PDF):** https://aithal007.github.io/anisofire-gat/slides.pdf
+- **Slides:** [PPTX](https://aithal007.github.io/anisofire-gat/slides.pptx) · [PDF](https://aithal007.github.io/anisofire-gat/slides.pdf)
 
 ## Method
 
