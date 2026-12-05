@@ -76,7 +76,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
   <nav id="nav">
     <button data-t="home" class="on">Overview</button>
     <button data-t="live">Predicted vs real (timelapse)</button>
-    <button data-t="graph">How a graph is built</button>
+    <button data-t="graph">Data processing and graph</button>
     <button data-t="physics">Physics bias (try it)</button>
     <button data-t="tests">Tests and results</button>
     <button data-t="images">Images</button>
@@ -103,7 +103,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
   <h2 style="margin-top:22px">Data used</h2>
   <div class="card"><table class="l">
     <tr><th>Source</th><th>What we take</th><th>Resolution</th><th>How it reaches a hexagon</th></tr>
-    <tr><td>NIROPS (aircraft infrared)</td><td>Fire outlines, 2020–2024</td><td>~daily flights</td><td>Rasterised to 90 m; burned if most of 49 points burned</td></tr>
+    <tr><td>NIROPS (aircraft infrared)</td><td>Fire outlines, 2020–2024</td><td>~daily flights</td><td>Rasterised to 90 m (cell centre inside outline); hexagon burned if ≥3 of 5 centre points burned</td></tr>
     <tr><td>LANDFIRE</td><td>Fuel class (FBFM13), canopy, elevation</td><td>30 m → 90 m</td><td>Mean (numbers), mode (fuel class)</td></tr>
     <tr><td>Elevation (Python)</td><td>Slope and aspect</td><td>90 m</td><td>Mean slope, vector mean of aspect</td></tr>
     <tr><td>Sentinel-2</td><td>Pre-fire NDVI, NBR (60-day median)</td><td>10–20 m → 90 m</td><td>Mean</td></tr>
@@ -149,6 +149,15 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
 </section>
 
 <section id="graph">
+  <h2>From raw data to one hexagon (real Line Fire data)</h2>
+  <figure><img src="figures/data_processing.png" alt="Data processing steps for one hexagon"><figcaption>
+  <div class="grid g4" style="margin-top:4px">
+    <div><b>1. Same 90 m grid.</b> Each fire gets its own 90 m grid in EPSG:5070 (fire box + 5 km; Line Fire 365 × 269 cells). LANDFIRE 30 m is resampled by the server onto this grid: bilinear for numbers (elevation, canopy), nearest for fuel class. Slope and aspect are computed in Python from the 90 m elevation. Sentinel-2 NDVI/NBR (10–20 m) are averaged into each cell.</div>
+    <div><b>2. Outline → 0/1 raster.</b> A 90 m cell is 1 if its centre is inside the NIROPS outline. One raster per flight: grey burned at t, red new by t+1.</div>
+    <div><b>3. 90 m cells → hexagon.</b> An H3 res-9 hexagon is about 0.1 km² (0.105 on average, 0.119 here). A 90 m cell is 0.0081 km², so one hexagon covers about 13–15 cells. 49 points inside read the grid: mean for numbers, mode for fuel class, vector mean for aspect. 5 points at the centre give the label: burned if ≥3 are burned.</div>
+    <div><b>4. One node.</b> This hexagon: elevation 1162 m, slope 18°, fuel class 5, canopy 48%, NDVI 0.74. Not burned at t, burned by t+1, so label 1. Wind and fuel moisture are one value per fire (HRRR 3 km, GridMET 4 km, at the fire centre).</div>
+  </div></figcaption></figure>
+  <h2>Then the hexagons become a graph</h2>
   <div class="controls"><button class="b on" data-s="0">1. Outline</button><button class="b" data-s="1">2. Hexagons</button><button class="b" data-s="2">3. Edges</button><button class="b" data-s="3">4. Labels</button><button class="b" id="gplay">▶ Animate</button></div>
   <div class="grid g2">
     <div class="card"><svg id="gsvg" viewBox="-230 -200 460 400"></svg></div>
@@ -245,7 +254,7 @@ const xy=(q,r)=>[R*Math.sqrt(3)*(q+r/2),R*1.5*r];
 const fresh=new Set(['2,-1','2,0','1,1','2,-2','3,-1','3,-2','1,-2']);
 const info=[
  ['Fire outline at time t','NIROPS aircraft map the fire edge with a thermal camera. We download the outline as a polygon and turn it into a 90 m grid of 0 and 1.'],
- ['Cover with hexagons','H3 resolution 9, up to 9 rings (about 3 km) around the fire; 3 rings are drawn here. A hexagon is burned if most of its 49 sample points are burned. Each carries height, slope, aspect, fuel class, canopy, NDVI, NBR and the last 3 flights.'],
+ ['Cover with hexagons','H3 resolution 9, up to 9 rings (about 3 km) around the fire; 3 rings are drawn here. Its values come from 49 points inside it (mean, or mode for fuel class); it counts as burned if at least 3 of 5 points at its centre are burned. Each carries height, slope, aspect, fuel class, canopy, NDVI, NBR and the last 3 flights.'],
  ['Connect neighbours','Solid lines: 6 touching neighbours (ring 1). Dashed: 12 two steps away (ring 2). Each edge carries distance, direction, wind alignment, upslope, barrier and spread speed.'],
  ['Add the answers from t+1','Orange burned by the next flight: label 1. White did not: label 0. Grey was already burned and is not scored. One pair of flights makes one graph.']];
 let gstep=0,gtimer=null;
